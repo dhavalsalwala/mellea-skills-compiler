@@ -115,3 +115,10 @@ class HookStage(StrEnum):
     @classmethod
     def list(cls) -> List[str]:
         return list(map(lambda c: c.value, cls))
+
+
+class TaxonomySourceType(StrEnum):
+    AI_ATLAS_NEXUS = "ai_atlas_nexus"
+    YAML = "yaml"
+    JSON = "json"
+    ENUM = "enum"

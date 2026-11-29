@@ -6,9 +6,9 @@ exports and tests can use a fresh ``TaxonomyRegistry`` without the defaults.
 
 from __future__ import annotations
 
+from mellea_skills_compiler.enums import TaxonomySourceType
 from mellea_skills_compiler.scan.taxonomy_registry import (
     TaxonomyRegistry,
-    TaxonomySourceType,
     taxonomy_registry,
 )
 

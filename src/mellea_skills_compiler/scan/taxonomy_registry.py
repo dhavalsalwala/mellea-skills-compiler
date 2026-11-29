@@ -21,8 +21,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from enum import Enum, StrEnum
-from functools import lru_cache
+from enum import Enum
 from importlib import import_module, resources
 from importlib.resources.abc import Traversable
 from pathlib import PureWindowsPath
@@ -30,18 +29,13 @@ from typing import TYPE_CHECKING, Any, Dict, Iterator, List, Optional, Union
 
 import yaml  # type: ignore[import-untyped]
 
+from mellea_skills_compiler.enums import TaxonomySourceType
+
 
 if TYPE_CHECKING:
     from ai_atlas_nexus.ai_risk_ontology.datamodel.ai_risk_ontology import (  # type: ignore[import-untyped]
         Risk,
     )
-
-
-class TaxonomySourceType(StrEnum):
-    AI_ATLAS_NEXUS = "ai_atlas_nexus"
-    YAML = "yaml"
-    JSON = "json"
-    ENUM = "enum"
 
 
 @dataclass(frozen=True)
