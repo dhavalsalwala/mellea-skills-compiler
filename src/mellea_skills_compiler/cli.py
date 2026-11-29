@@ -11,6 +11,7 @@ import typer
 from typer.main import Typer
 
 import mellea_skills_compiler
+import mellea_skills_compiler.scan
 from mellea_skills_compiler.certification.exceptions import CertificationInterrupted
 from mellea_skills_compiler.enums import (
     GuardianMode,
@@ -39,6 +40,57 @@ def main() -> None:
     Environment variables:
       MELLEA_PROFILE=1  Enable profiling for compile/run/certify (captures worker threads; outputs per-thread summary and top 40 functions by total time).
     """
+
+
+@app.command(
+    help="Scan a skill specification against a taxonomy",
+    epilog="Classify a skill against the taxonomy registered for --mode and write the findings as a report.",
+)
+@profile_if_enabled
+def scan(
+    ctx: typer.Context,
+    target: Annotated[
+        str,
+        typer.Argument(
+            help="Path to the skills directory where each skill contains either SKILL.md or spec.md.",
+        ),
+    ],
+    mode: Annotated[
+        str,
+        typer.Option(
+            "--mode",
+            "-m",
+            help="Taxonomy mode type to scan against, e.g. 'risk' or 'privacy'.",
+        ),
+    ],
+    provider: Annotated[
+        Optional[str],
+        typer.Option(
+            "--provider",
+            help="Inference engine to use ['anthropic', 'ollama', 'rits']. Defaults to rits.",
+        ),
+    ] = None,
+    model: Annotated[
+        Optional[str],
+        typer.Option(
+            "--model",
+            help="Model name for the inference engine. Defaults to the engine's default model.",
+        ),
+    ] = None,
+) -> None:
+    """
+    Scan a skill specification against the taxonomy registered for a mode type.
+
+    The skill is classified by an LLM against the taxonomy labels and the
+    findings (label, evidence, rationale) are written to the output directory.
+    """
+    try:
+        from mellea_skills_compiler.scan import skill_scanner
+
+        skill_scanner.scan(Path(target), mode, provider, model)
+    except Exception as e:
+        LOGGER.error(str(e))
+        raise typer.Exit(code=1)
 
 
 @app.command(
