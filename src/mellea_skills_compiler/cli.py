@@ -11,7 +11,6 @@ import typer
 from typer.main import Typer
 
 import mellea_skills_compiler
-import mellea_skills_compiler.scan
 from mellea_skills_compiler.certification.exceptions import CertificationInterrupted
 from mellea_skills_compiler.enums import (
     GuardianMode,
