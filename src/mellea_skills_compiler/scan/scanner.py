@@ -24,7 +24,7 @@ from mellea_skills_compiler.toolkit.logging import configure_logger
 LOGGER: Logger = configure_logger()
 
 
-class Scanner:
+class SkillScanner:
     """Scan a skill specification against the taxonomy of a mode type."""
 
     def __init__(self, registry: TaxonomyRegistry = taxonomy_registry) -> None:
@@ -108,4 +108,4 @@ class Scanner:
             raise ValueError(f"target: {target} must be a directory containing skills.")
 
 
-skill_scanner = Scanner()
+skill_scanner = SkillScanner()
