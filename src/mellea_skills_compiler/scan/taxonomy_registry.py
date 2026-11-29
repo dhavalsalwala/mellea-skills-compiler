@@ -3,15 +3,18 @@
 Each entry names a ``package`` and a ``resource``:
 
 * ``ai_atlas_nexus`` - ``resource`` is a taxonomy id (e.g. ``"ibm-risk-atlas"``);
-  ``load()`` returns the ``RiskTaxonomy`` object.
-* ``ENUM`` - ``resource`` is an ``Enum`` class in the module ``package``.
+  ``load()`` returns the list of ``Risk`` objects.
+* ``ENUM`` - ``resource`` is an ``Enum`` class in the module ``package``. ``load()``
+  returns the enum class.
 * ``JSON`` / ``YAML`` - ``resource`` is a file inside the package; ``load()``
   returns the parsed data.
 
 Example:
     registry = TaxonomyRegistry()
     registry.register("risk", TaxonomySourceType.AI_ATLAS_NEXUS, "ibm-risk-atlas", "skillprivus")
-    taxonomy = registry.load("risk")  # RiskTaxonomy
+
+    taxonomy_entry = registry.get(mode_type="risk")
+    taxonomy = taxonomy_entry.load("risk")  # List[Risk]
 """
 
 from __future__ import annotations
