@@ -82,8 +82,7 @@ def scan(
         Optional[str],
         typer.Option(
             "--provider",
-            help="Inference provider, passed to the scanner (for privacy: ollama, claude, "
-            "anthropic, openai, rits, litePrivacy, awsND, ...). Defaults to the scanner's own setting.",
+            help="Inference provider, passed to the scanner as is (see the scanner's README for the providers it supports). Defaults to the scanner's own setting.",
         ),
     ] = None,
     model: Annotated[
