@@ -12,7 +12,15 @@ class TestRegisterBuiltins:
     def test_registers_on_given_registry(self):
         registry = TaxonomyRegistry()
         register_builtins(registry)
-        assert registry.mode_types() == ["privacy"]
+        assert registry.mode_types() == ["privacy", "risk"]
+
+    def test_risk_entry(self):
+        registry = TaxonomyRegistry()
+        register_builtins(registry)
+        risk = registry.get("risk")
+        assert risk.source_type == TaxonomySourceType.AI_ATLAS_NEXUS
+        assert risk.resource == "ibm-risk-atlas"
+        assert risk.extension == "skillprivus"
 
     def test_privacy_entry(self):
         registry = TaxonomyRegistry()
@@ -31,4 +39,4 @@ class TestRegisterBuiltins:
     def test_package_import_registers_defaults(self):
         import mellea_skills_compiler.scan  # noqa: F401
 
-        assert "privacy" in set(taxonomy_registry)
+        assert {"risk", "privacy"} <= set(taxonomy_registry)

@@ -16,8 +16,12 @@ from mellea_skills_compiler.scan.taxonomy_registry import (
 def register_builtins(registry: TaxonomyRegistry = taxonomy_registry) -> None:
     """Register the built-in taxonomies on ``registry``."""
     builtins = [
-        # A "risk" mode (AI Atlas Nexus, ibm-risk-atlas) belongs here once a scanner extension
-        # for it exists. It is not registered now: SkillPrivus only scans the privacy taxonomy.
+        dict(
+            mode_type="risk",
+            source_type=TaxonomySourceType.AI_ATLAS_NEXUS,
+            resource="ibm-risk-atlas",
+            extension="skillprivus",
+        ),
         dict(
             mode_type="privacy",
             source_type=TaxonomySourceType.ENUM,
