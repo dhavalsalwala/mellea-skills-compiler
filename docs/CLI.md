@@ -219,7 +219,9 @@ mellea-skills scan --mode risk --target skills/weather --scanner <scanner>
 ```
 
 The report (`scan_report.json`, with every finding pinned to `file:lines`) goes to `--output`,
-by default `./scan-reports/<mode>/<timestamp>`.
+by default `./scan-reports/<mode>/<timestamp>`. Scanners keep reusable results in
+`./scan-reports/.cache/<scanner>/`, shared by all scans run from that folder, so re-scanning an
+unchanged skill makes no model calls; delete it to start fresh.
 
 ### Output directories
 

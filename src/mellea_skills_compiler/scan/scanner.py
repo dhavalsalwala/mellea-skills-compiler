@@ -10,7 +10,10 @@ mode. A scanner that cannot use the taxonomy it is given raises ``ValueError``.
 Scanner extension contract (entry-point group ``mellea_skills_compiler.scanners``)::
 
     def scan(corpus_dir: Path, taxonomy, provider: str | None, model: str | None,
-             output_dir: Path, **options) -> dict   # {"report_path": str, "summary": dict, ...}
+             output_dir: Path, cache_dir: Path, **options) -> dict   # {"report_path": str, ...}
+
+``cache_dir`` (``./scan-reports/.cache/<scanner>``) is where the scanner may keep results it
+can reuse across scans; it sits outside the timestamped output folders so later scans find it.
 
 ``options`` are scanner-specific settings from ``--scanner-option KEY=VALUE`` (string values;
 the scanner converts and validates them, and should warn about keys it doesn't know).
@@ -43,7 +46,9 @@ from mellea_skills_compiler.toolkit.logging import configure_logger
 LOGGER: Logger = configure_logger()
 
 SCAN_REPORT_FILE = "scan_report.json"
-_RESERVED_OPTIONS = ("corpus_dir", "taxonomy", "provider", "model", "output_dir")
+_RESERVED_OPTIONS = ("corpus_dir", "taxonomy", "provider", "model", "output_dir", "cache_dir")
+SCAN_REPORTS_DIR = "scan-reports"
+CACHE_DIR = ".cache"
 SPEC_FILES = (SpecFileFormat.SKILL_FILE_MD, SpecFileFormat.SPEC_FILE_MD)
 
 
@@ -118,10 +123,12 @@ class SkillScanner:
         output_dir = Path(
             output_dir
             or Path.cwd()
-            / "scan-reports"
+            / SCAN_REPORTS_DIR
             / mode
             / datetime.now().strftime("%d-%m-%Y_%H-%M-%S")
         ).resolve()
+        # Shared across scans (and outside any --output), so unchanged skills are reused.
+        cache_dir = (Path.cwd() / SCAN_REPORTS_DIR / CACHE_DIR / scanner_name).resolve()
         output_dir.mkdir(parents=True, exist_ok=True)
 
         LOGGER.info(
@@ -129,6 +136,7 @@ class SkillScanner:
             f"(mode: {mode}, taxonomy: {taxonomy_entry.resource})"
         )
         LOGGER.info(f"Output directory: {output_dir}")
+        LOGGER.info(f"Cache directory: {cache_dir}")
 
         result = ext_fn(
             corpus_dir=target,
@@ -136,6 +144,7 @@ class SkillScanner:
             provider=provider,
             model=model,
             output_dir=output_dir,
+            cache_dir=cache_dir,
             **options,
         )
 

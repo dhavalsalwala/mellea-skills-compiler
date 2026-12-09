@@ -79,6 +79,10 @@ class TestScan:
         assert kwargs["provider"] == "ollama"
         assert kwargs["model"] == "m1"
 
+    def test_cache_dir_is_shared_and_outside_the_output(self, registry, skills_dir, ext_fn, tmp_path):
+        SkillScanner(registry).scan(skills_dir, "demo", output_dir=tmp_path / "custom")
+        assert ext_fn.call_args.kwargs["cache_dir"] == (tmp_path / "scan-reports" / ".cache" / "fake").resolve()
+
     def test_returns_report_path(self, registry, skills_dir, ext_fn):
         report = SkillScanner(registry).scan(skills_dir, "demo")
         assert report.name == "scan_report.json" and report.is_file()
