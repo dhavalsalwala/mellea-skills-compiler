@@ -46,8 +46,12 @@ class TaxonomyEntry:
     source_type: TaxonomySourceType
     resource: str
     """Path to the Taxonomy file."""
-    extension: str
-    """Name of the entry point (group ``mellea_skills_compiler.scanners``) that runs this taxonomy."""
+    extension: Optional[str]
+    """Default scanner for this mode: an entry-point name in ``mellea_skills_compiler.scanners``.
+
+    ``None`` = no default; any installed scanner can still be chosen per scan (``--scanner``).
+    The taxonomy belongs to the mode, not to one scanner, so several scanners can share it.
+    """
     package: Optional[str] = None
     """Fully qualified importable package name that contains ``resource``.
 
@@ -56,9 +60,9 @@ class TaxonomyEntry:
     """
 
     def __post_init__(self) -> None:
-        if not self.extension or not self.extension.strip():
+        if self.extension is not None and not self.extension.strip():
             raise ValueError(
-                f"Mode type '{self.mode_type}': extension is required for taxonomy registration."
+                f"Mode type '{self.mode_type}': extension must be a scanner name or None."
             )
         if self.source_type != TaxonomySourceType.AI_ATLAS_NEXUS and (
             not self.package or not self.package.strip()
@@ -197,7 +201,7 @@ class TaxonomyRegistry:
         mode_type: str,
         source_type: TaxonomySourceType,
         resource: str,
-        extension: str,
+        extension: Optional[str],
         package: Optional[str] = None,
         *,
         validate: bool = False,

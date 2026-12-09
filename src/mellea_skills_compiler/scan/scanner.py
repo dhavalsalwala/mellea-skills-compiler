@@ -1,8 +1,11 @@
 """Scan skill specifications against a registered taxonomy.
 
 Flow: validate the target (one skill, or a folder of skills) -> look up the taxonomy for
-``mode`` -> load the scanner extension registered for it -> the extension scans and writes
-its files plus a normalized ``scan_report.json`` into the output directory.
+``mode`` -> load the scanner (``scanner`` if given, else the mode's default) -> the scanner
+scans and writes its files plus a normalized ``scan_report.json`` into the output directory.
+
+Taxonomies belong to modes, not to scanners: any installed scanner can be run against any
+mode. A scanner that cannot use the taxonomy it is given raises ``ValueError``.
 
 Scanner extension contract (entry-point group ``mellea_skills_compiler.scanners``)::
 
@@ -22,7 +25,11 @@ from pathlib import Path
 from typing import List, Optional
 
 from mellea_skills_compiler.enums import SpecFileFormat
-from mellea_skills_compiler.extensions import MSC_SCANNERS_GROUP, load_extension
+from mellea_skills_compiler.extensions import (
+    MSC_SCANNERS_GROUP,
+    discover_extensions,
+    load_extension,
+)
 from mellea_skills_compiler.scan.taxonomy_registry import (
     TaxonomyRegistry,
     taxonomy_registry,
@@ -54,6 +61,7 @@ class SkillScanner:
         provider: Optional[str] = None,
         model: Optional[str] = None,
         output_dir: Optional[Path] = None,
+        scanner: Optional[str] = None,
     ) -> Path:
         """Run a scan and return the path of the scan report.
 
@@ -65,10 +73,12 @@ class SkillScanner:
             model: Model id for that provider; ``None`` = the extension's default.
             output_dir: Where the extension writes. Default:
                 ``./scan-reports/<mode>/<dd-mm-YYYY_HH-MM-SS>``.
+            scanner: Scanner extension to run; ``None`` = the mode's default scanner.
 
         Raises:
             ValueError: ``target`` is not a directory, or contains no skill.
             KeyError: ``mode`` is not registered.
+            LookupError: no ``scanner`` given and the mode has no default scanner.
             LookupError / ImportError: the extension is not installed / fails to import.
             FileNotFoundError: the extension did not write a scan report.
         """
@@ -81,8 +91,15 @@ class SkillScanner:
             )
         taxonomy_entry = self.registry.get(mode)
 
+        scanner_name = scanner or taxonomy_entry.extension
+        if not scanner_name:
+            installed = sorted(discover_extensions(MSC_SCANNERS_GROUP)) or "none"
+            raise LookupError(
+                f"Mode '{mode}' has no default scanner; choose one with --scanner "
+                f"(installed scanners: {installed})."
+            )
         # Resolve the extension before creating any output (fails fast if not installed).
-        ext_fn = load_extension(taxonomy_entry.extension, group=MSC_SCANNERS_GROUP)
+        ext_fn = load_extension(scanner_name, group=MSC_SCANNERS_GROUP)
         taxonomy = taxonomy_entry.load()
 
         output_dir = Path(
@@ -95,7 +112,7 @@ class SkillScanner:
         output_dir.mkdir(parents=True, exist_ok=True)
 
         LOGGER.info(
-            f"Scanning {len(skills)} skill(s) in {target} with '{taxonomy_entry.extension}' "
+            f"Scanning {len(skills)} skill(s) in {target} with '{scanner_name}' "
             f"(mode: {mode}, taxonomy: {taxonomy_entry.resource})"
         )
         LOGGER.info(f"Output directory: {output_dir}")
@@ -113,7 +130,7 @@ class SkillScanner:
         )
         if not report_path.is_file():
             raise FileNotFoundError(
-                f"Extension '{taxonomy_entry.extension}' finished without writing "
+                f"Scanner '{scanner_name}' finished without writing "
                 f"{SCAN_REPORT_FILE} in {output_dir}."
             )
         self._log_summary(report_path)

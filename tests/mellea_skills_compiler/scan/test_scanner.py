@@ -126,6 +126,22 @@ class TestScan:
             SkillScanner(registry).scan(skills_dir, "demo")
         assert not (tmp_path / "scan-reports").exists()
 
+    def test_scanner_overrides_the_mode_default(self, registry, skills_dir, ext_fn):
+        SkillScanner(registry).scan(skills_dir, "demo", scanner="other")
+        ext_fn.loader.assert_called_once_with("other", group=MSC_SCANNERS_GROUP)
+
+    def test_mode_without_default_scanner(self, taxonomy_pkg, skills_dir, ext_fn, tmp_path, monkeypatch):
+        registry = TaxonomyRegistry()
+        registry.register("shared", TaxonomySourceType.JSON, "t.json", None, taxonomy_pkg)
+        monkeypatch.setattr(scanner_module, "discover_extensions", lambda group: {"fake": None})
+        with pytest.raises(LookupError, match=r"no default scanner.*--scanner.*\['fake'\]"):
+            SkillScanner(registry).scan(skills_dir, "shared")
+        ext_fn.assert_not_called()
+        assert not (tmp_path / "scan-reports").exists()
+
+        SkillScanner(registry).scan(skills_dir, "shared", scanner="fake")
+        ext_fn.loader.assert_called_once_with("fake", group=MSC_SCANNERS_GROUP)
+
     def test_extension_errors_propagate(self, registry, skills_dir, ext_fn):
         ext_fn.side_effect = RuntimeError("scan failed")
         with pytest.raises(RuntimeError, match="scan failed"):

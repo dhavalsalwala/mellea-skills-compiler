@@ -44,7 +44,8 @@ def main() -> None:
 @app.command(
     help="Scan skill specifications against a taxonomy",
     epilog=(
-        "Scans a skill (or a folder of skills) with the scanner extension registered for --mode, "
+        "Scans a skill (or a folder of skills) against the taxonomy of --mode, with --scanner or "
+        "the mode's default scanner, "
         "and writes its files plus scan_report.json to --output. Review the report before "
         "compiling. Example: mellea-skills scan --mode privacy --target skills/weather "
         "--provider ollama --model gpt-oss:20b"
@@ -92,6 +93,15 @@ def scan(
             help="Model id for the provider. Defaults to the scanner's default for that provider.",
         ),
     ] = None,
+    scanner: Annotated[
+        Optional[str],
+        typer.Option(
+            "--scanner",
+            "-s",
+            help="Scanner extension to run (e.g. 'skillprivus'). Defaults to the mode's default "
+            "scanner; required for modes without one (e.g. 'risk').",
+        ),
+    ] = None,
 ) -> None:
     """
     Scan skill specifications against the taxonomy registered for a mode type.
@@ -108,6 +118,7 @@ def scan(
             provider=provider,
             model=model,
             output_dir=Path(output) if output else None,
+            scanner=scanner,
         )
     except Exception as e:
         LOGGER.error(str(e))
