@@ -10,7 +10,10 @@ mode. A scanner that cannot use the taxonomy it is given raises ``ValueError``.
 Scanner extension contract (entry-point group ``mellea_skills_compiler.scanners``)::
 
     def scan(corpus_dir: Path, taxonomy, provider: str | None, model: str | None,
-             output_dir: Path, **kwargs) -> dict    # {"report_path": str, "summary": dict, ...}
+             output_dir: Path, **options) -> dict   # {"report_path": str, "summary": dict, ...}
+
+``options`` are scanner-specific settings from ``--scanner-option KEY=VALUE`` (string values;
+the scanner converts and validates them, and should warn about keys it doesn't know).
 
 ``scan_report.json`` follows the ``mellea-skills-compiler/scan-report/0.1`` shape: one entry per
 skill with ``status`` and ``findings`` (each pinned to ``evidence.file`` / ``evidence.lines``).
@@ -22,7 +25,7 @@ import json
 from datetime import datetime
 from logging import Logger
 from pathlib import Path
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 from mellea_skills_compiler.enums import SpecFileFormat
 from mellea_skills_compiler.extensions import (
@@ -40,6 +43,7 @@ from mellea_skills_compiler.toolkit.logging import configure_logger
 LOGGER: Logger = configure_logger()
 
 SCAN_REPORT_FILE = "scan_report.json"
+_RESERVED_OPTIONS = ("corpus_dir", "taxonomy", "provider", "model", "output_dir")
 SPEC_FILES = (SpecFileFormat.SKILL_FILE_MD, SpecFileFormat.SPEC_FILE_MD)
 
 
@@ -62,6 +66,7 @@ class SkillScanner:
         model: Optional[str] = None,
         output_dir: Optional[Path] = None,
         scanner: Optional[str] = None,
+        options: Optional[Dict[str, str]] = None,
     ) -> Path:
         """Run a scan and return the path of the scan report.
 
@@ -74,6 +79,8 @@ class SkillScanner:
             output_dir: Where the extension writes. Default:
                 ``./scan-reports/<mode>/<dd-mm-YYYY_HH-MM-SS>``.
             scanner: Scanner extension to run; ``None`` = the mode's default scanner.
+            options: Scanner-specific settings passed through as keyword arguments
+                (e.g. ``{"runs": "3"}`` for SkillPrivus).
 
         Raises:
             ValueError: ``target`` is not a directory, or contains no skill.
@@ -84,6 +91,12 @@ class SkillScanner:
         """
         # Validate the target first so we fail before touching the registry or disk.
         skills = self.find_skills(target)
+        options = dict(options or {})
+        clash = sorted(set(options) & set(_RESERVED_OPTIONS))
+        if clash:
+            raise ValueError(
+                f"Scanner options can't set {clash}; use the matching scan arguments instead."
+            )
 
         if mode not in self.registry:
             raise KeyError(
@@ -123,6 +136,7 @@ class SkillScanner:
             provider=provider,
             model=model,
             output_dir=output_dir,
+            **options,
         )
 
         report_path = Path(

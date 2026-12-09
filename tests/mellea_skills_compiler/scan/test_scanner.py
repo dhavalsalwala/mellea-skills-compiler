@@ -142,6 +142,15 @@ class TestScan:
         SkillScanner(registry).scan(skills_dir, "shared", scanner="fake")
         ext_fn.loader.assert_called_once_with("fake", group=MSC_SCANNERS_GROUP)
 
+    def test_scanner_options_are_passed_through(self, registry, skills_dir, ext_fn):
+        SkillScanner(registry).scan(skills_dir, "demo", options={"runs": "3"})
+        assert ext_fn.call_args.kwargs["runs"] == "3"
+
+    def test_scanner_options_cannot_override_scan_arguments(self, registry, skills_dir, ext_fn):
+        with pytest.raises(ValueError, match=r"can't set \['model'\]"):
+            SkillScanner(registry).scan(skills_dir, "demo", options={"model": "x"})
+        ext_fn.assert_not_called()
+
     def test_extension_errors_propagate(self, registry, skills_dir, ext_fn):
         ext_fn.side_effect = RuntimeError("scan failed")
         with pytest.raises(RuntimeError, match="scan failed"):

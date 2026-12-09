@@ -5,7 +5,7 @@ import sys
 from logging import Logger
 from pathlib import Path
 from types import FrameType
-from typing import Annotated, Literal, Optional
+from typing import Annotated, List, Literal, Optional
 
 import typer
 from typer.main import Typer
@@ -102,6 +102,15 @@ def scan(
             "scanner; required for modes without one (e.g. 'risk').",
         ),
     ] = None,
+    scanner_option: Annotated[
+        Optional[List[str]],
+        typer.Option(
+            "--scanner-option",
+            "-O",
+            help="Scanner-specific setting as KEY=VALUE; repeat for more. "
+            "SkillPrivus: runs=3 (independent judge runs, adds agreement scores).",
+        ),
+    ] = None,
 ) -> None:
     """
     Scan skill specifications against the taxonomy registered for a mode type.
@@ -112,6 +121,12 @@ def scan(
     try:
         from mellea_skills_compiler.scan import skill_scanner
 
+        options = {}
+        for item in scanner_option or []:
+            key, sep, value = item.partition("=")
+            if not sep or not key.strip():
+                raise ValueError(f"--scanner-option must be KEY=VALUE, got '{item}'.")
+            options[key.strip()] = value.strip()
         skill_scanner.scan(
             Path(target),
             mode,
@@ -119,6 +134,7 @@ def scan(
             model=model,
             output_dir=Path(output) if output else None,
             scanner=scanner,
+            options=options,
         )
     except Exception as e:
         LOGGER.error(str(e))

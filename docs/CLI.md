@@ -212,6 +212,8 @@ mellea-skills install skillprivus --source git+https://github.com/<org>/skillpri
 
 # scan; credentials come from environment variables (see the scanner's README)
 mellea-skills scan --mode privacy --target skills/weather --provider anthropic --model claude-sonnet-5-5
+# scanner-specific settings: KEY=VALUE, repeatable (SkillPrivus: runs=3 adds agreement scores)
+mellea-skills scan --mode privacy --target skills/weather --scanner-option runs=3
 # a mode without a default scanner needs --scanner
 mellea-skills scan --mode risk --target skills/weather --scanner <scanner>
 ```
