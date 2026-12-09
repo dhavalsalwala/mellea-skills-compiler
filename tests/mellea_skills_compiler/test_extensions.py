@@ -108,3 +108,52 @@ class TestLoadExtension:
             load_extension("broken", MSC_SCANNERS_GROUP)
         assert isinstance(exc.value.__cause__, ImportError)
         assert "no_such_module_xyz" in str(exc.value)
+
+
+# ── install / update ──────────────────────────────────────────────────────────
+
+import sys as _sys
+
+from mellea_skills_compiler import extensions as _ext
+
+
+class TestInstallExtension:
+    def _run(self, monkeypatch, tmp_path=None, **kw):
+        calls = []
+        monkeypatch.setattr(_ext, "require_extension", lambda name, group: name)
+        result = _ext.install_extension("skillprivus", runner=lambda argv: calls.append(argv) or 0, **kw)
+        return result, calls
+
+    def test_unknown_extension(self):
+        with pytest.raises(LookupError, match="Unknown extension 'nope'"):
+            _ext.install_extension("nope", runner=lambda argv: 0)
+
+    def test_unpublished_needs_source(self, monkeypatch):
+        monkeypatch.setitem(_ext.KNOWN_EXTENSIONS, "skillprivus", _ext.KNOWN_EXTENSIONS["skillprivus"].__class__(
+            name="skillprivus", package="skillprivus", group=_ext.MSC_SCANNERS_GROUP, source=None))
+        with pytest.raises(LookupError, match="--source"):
+            _ext.install_extension("skillprivus", runner=lambda argv: 0)
+
+    def test_git_source(self, monkeypatch):
+        _, calls = self._run(monkeypatch, source="https://github.com/org/skillprivus.git")
+        assert calls == [[_sys.executable, "-m", "pip", "install",
+                          "skillprivus[anthropic] @ git+https://github.com/org/skillprivus.git"]]
+
+    def test_folder_source_editable(self, monkeypatch, tmp_path):
+        _, calls = self._run(monkeypatch, source=str(tmp_path), editable=True)
+        assert calls == [[_sys.executable, "-m", "pip", "install", "--editable",
+                          f"{tmp_path.resolve()}[anthropic]"]]
+
+    def test_update_reinstalls_then_adds_deps(self, monkeypatch, tmp_path):
+        _, calls = self._run(monkeypatch, source=str(tmp_path), upgrade=True)
+        assert calls[0][4:7] == ["--upgrade", "--force-reinstall", "--no-deps"]
+        assert calls[1][4:] == [f"{tmp_path.resolve()}[anthropic]"]
+
+    def test_pip_failure(self, monkeypatch, tmp_path):
+        with pytest.raises(RuntimeError, match="pip failed"):
+            _ext.install_extension("skillprivus", source=str(tmp_path), runner=lambda argv: 1)
+
+    def test_editable_needs_folder(self, monkeypatch):
+        with pytest.raises(ValueError, match="local folder"):
+            _ext.install_extension("skillprivus", source="https://github.com/org/x.git",
+                                   editable=True, runner=lambda argv: 0)

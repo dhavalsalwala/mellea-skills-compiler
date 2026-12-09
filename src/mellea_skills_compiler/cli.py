@@ -583,6 +583,49 @@ def export(
         raise typer.Exit(code=1)
 
 
+def _install(name: str, source: Optional[str], upgrade: bool, editable: bool) -> None:
+    from mellea_skills_compiler.extensions import install_extension
+
+    try:
+        ep = install_extension(name, source=source, upgrade=upgrade, editable=editable)
+    except Exception as e:
+        LOGGER.error(str(e))
+        raise typer.Exit(code=1)
+    LOGGER.info(f"Extension '{ep.name}' is ready ({ep.value}).")
+
+
+_EXT_NAME = Annotated[str, typer.Argument(help="Extension name, e.g. 'skillprivus'.")]
+_EXT_SOURCE = Annotated[
+    Optional[str],
+    typer.Option(
+        "--source",
+        help="Install from a local folder or a git URL instead of the extension's default location.",
+    ),
+]
+
+
+@app.command(
+    help="Install an extension (e.g. a scanner) from its own repository",
+    epilog="Example: mellea-skills install skillprivus  "
+    "(or --source <folder | git URL> before it is published)",
+)
+def install(
+    name: _EXT_NAME,
+    source: _EXT_SOURCE = None,
+    editable: Annotated[
+        bool, typer.Option("--editable", "-e", help="Install a local --source folder in development mode.")
+    ] = False,
+) -> None:
+    """Install an extension into this environment, so commands such as scan can use it."""
+    _install(name, source, upgrade=False, editable=editable)
+
+
+@app.command(help="Update an installed extension to the latest version from its repository")
+def update(name: _EXT_NAME, source: _EXT_SOURCE = None) -> None:
+    """Reinstall an extension from its repository (or --source)."""
+    _install(name, source, upgrade=True, editable=False)
+
+
 @app.command(help="Mellea Skills Compiler Version")
 def version(ctx: typer.Context):
     """Print the installed mellea-skills-compiler package version."""

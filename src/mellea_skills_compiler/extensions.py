@@ -31,11 +31,104 @@ Example, for the scanners group::
 
 from __future__ import annotations
 
+import subprocess
+import sys
+from dataclasses import dataclass
 from importlib.metadata import EntryPoint, entry_points
-from typing import Callable, Dict
+from pathlib import Path
+from typing import Callable, Dict, List, Optional
 
 
 MSC_SCANNERS_GROUP = "mellea_skills_compiler.scanners"
+
+
+@dataclass(frozen=True)
+class KnownExtension:
+    """An extension that ``mellea-skills install <name>`` knows where to find.
+
+    Extensions live in their own repositories and are installed as Python packages into
+    the compiler's environment; once installed, their entry point makes them available.
+    """
+
+    name: str
+    package: str
+    group: str
+    source: Optional[str]
+    """Default pip source (e.g. ``git+https://github.com/<org>/<repo>.git``); None = not
+    published yet, so ``--source`` is required."""
+    extras: str = ""
+
+
+KNOWN_EXTENSIONS: Dict[str, KnownExtension] = {
+    "skillprivus": KnownExtension(
+        name="skillprivus",
+        package="skillprivus",
+        group=MSC_SCANNERS_GROUP,
+        # TODO: set to the public GitHub repository once SkillPrivus is published there.
+        source=None,
+        extras="anthropic",
+    ),
+}
+
+
+def pip_requirement(ext: KnownExtension, source: Optional[str] = None) -> str:
+    """Build the pip requirement for ``ext`` from ``source`` (a folder, a git/https URL,
+    or a full requirement) or from the extension's default source."""
+    src = source or ext.source
+    if not src:
+        raise LookupError(
+            f"'{ext.name}' has no published location yet; pass --source with a folder or "
+            f"git URL (e.g. --source git+https://github.com/<org>/{ext.package}.git)."
+        )
+    extras = f"[{ext.extras}]" if ext.extras else ""
+    if Path(src).expanduser().is_dir():
+        return f"{Path(src).expanduser().resolve()}{extras}"
+    if " @ " in src:  # already a full requirement
+        return src
+    if src.startswith(("git+", "https://", "http://", "file://")):
+        url = src if src.startswith(("git+", "file://")) or src.endswith((".whl", ".tar.gz", ".zip")) else f"git+{src}"
+        return f"{ext.package}{extras} @ {url}"
+    raise ValueError(f"--source must be a folder or a URL, got '{src}'.")
+
+
+def install_extension(
+    name: str,
+    source: Optional[str] = None,
+    upgrade: bool = False,
+    editable: bool = False,
+    runner: Callable[[List[str]], int] = lambda argv: subprocess.call(argv),
+) -> EntryPoint:
+    """pip-install a known extension into this Python environment and return its entry point.
+
+    ``upgrade`` reinstalls the extension (also for git/folder sources, whose version may not
+    change); ``editable`` installs a local folder in development mode.
+
+    Raises:
+        LookupError: unknown extension, no source, or installed but not registered.
+        RuntimeError: pip failed.
+    """
+    try:
+        ext = KNOWN_EXTENSIONS[name]
+    except KeyError:
+        raise LookupError(
+            f"Unknown extension '{name}'. Known extensions: {sorted(KNOWN_EXTENSIONS)}."
+        ) from None
+    requirement = pip_requirement(ext, source)
+    pip = [sys.executable, "-m", "pip", "install"]
+    if editable:
+        if not Path(requirement.split("[")[0]).is_dir():
+            raise ValueError("--editable needs --source pointing to a local folder.")
+        steps = [pip + ["--editable", requirement]]
+    elif upgrade:
+        # Reinstall the extension itself, then let pip add any new dependencies.
+        steps = [pip + ["--upgrade", "--force-reinstall", "--no-deps", requirement],
+                 pip + [requirement]]
+    else:
+        steps = [pip + [requirement]]
+    for argv in steps:
+        if runner(argv) != 0:
+            raise RuntimeError(f"pip failed: {' '.join(argv)}")
+    return require_extension(ext.name, ext.group)
 
 
 def discover_extensions(group: str) -> Dict[str, EntryPoint]:
