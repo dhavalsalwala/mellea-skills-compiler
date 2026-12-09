@@ -22,10 +22,11 @@ the extension's code is imported only by ``load_extension``.
 Example, for the scanners group::
 
     [project.entry-points."mellea_skills_compiler.scanners"]
-    skillprivus = "skillprivus.runner:invoke"
+    skillprivus = "skillprivus.scanner:scan"
 
-    # contract of the scanners group
-    def invoke(corpus_dir: Path, provider: str | None = None, model: str | None = None, **kwargs) -> Any
+    # contract of the scanners group (see mellea_skills_compiler.scan.scanner)
+    def scan(corpus_dir: Path, taxonomy, provider: str | None, model: str | None,
+             output_dir: Path, **kwargs) -> dict   # {"report_path": ..., "summary": ...}
 """
 
 from __future__ import annotations

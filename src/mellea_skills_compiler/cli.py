@@ -42,16 +42,23 @@ def main() -> None:
 
 
 @app.command(
-    help="Scan a skill specification against a taxonomy",
-    epilog="Classify a skill against the taxonomy registered for --mode and write the findings as a report.",
+    help="Scan skill specifications against a taxonomy",
+    epilog=(
+        "Scans a skill (or a folder of skills) with the scanner extension registered for --mode, "
+        "and writes its files plus scan_report.json to --output. Review the report before "
+        "compiling. Example: mellea-skills scan --mode privacy --target skills/weather "
+        "--provider ollama --model gpt-oss:20b"
+    ),
 )
 @profile_if_enabled
 def scan(
     ctx: typer.Context,
     target: Annotated[
         str,
-        typer.Argument(
-            help="Path to the skills directory where each skill contains either SKILL.md or spec.md.",
+        typer.Option(
+            "--target",
+            "-t",
+            help="A skill folder (with SKILL.md or spec.md), or a folder of skill folders.",
         ),
     ],
     mode: Annotated[
@@ -59,34 +66,49 @@ def scan(
         typer.Option(
             "--mode",
             "-m",
-            help="Taxonomy mode type to scan against, e.g. 'risk' or 'privacy'.",
+            help="Taxonomy to scan against, e.g. 'privacy' (SkillPrivus).",
         ),
     ],
+    output: Annotated[
+        Optional[str],
+        typer.Option(
+            "--output",
+            "-o",
+            help="Output directory. Defaults to ./scan-reports/<mode>/<timestamp>.",
+        ),
+    ] = None,
     provider: Annotated[
         Optional[str],
         typer.Option(
             "--provider",
-            help="Inference engine to use ['anthropic', 'ollama', 'rits']. Defaults to rits.",
+            help="Inference provider, passed to the scanner (for privacy: ollama, claude, "
+            "anthropic, openai, rits, litePrivacy, awsND, ...). Defaults to the scanner's own setting.",
         ),
     ] = None,
     model: Annotated[
         Optional[str],
         typer.Option(
             "--model",
-            help="Model name for the inference engine. Defaults to the engine's default model.",
+            help="Model id for the provider. Defaults to the scanner's default for that provider.",
         ),
     ] = None,
 ) -> None:
     """
-    Scan a skill specification against the taxonomy registered for a mode type.
+    Scan skill specifications against the taxonomy registered for a mode type.
 
-    The skill is classified by an LLM against the taxonomy labels and the
-    findings (label, evidence, rationale) are written to the output directory.
+    The scanner extension reads the skills without running them and writes its findings
+    (each pinned to file:line) to the output directory as scan_report.json.
     """
     try:
         from mellea_skills_compiler.scan import skill_scanner
 
-        skill_scanner.scan(Path(target), mode, provider, model)
+        skill_scanner.scan(
+            Path(target),
+            mode,
+            provider=provider,
+            model=model,
+            output_dir=Path(output) if output else None,
+        )
     except Exception as e:
         LOGGER.error(str(e))
         raise typer.Exit(code=1)
