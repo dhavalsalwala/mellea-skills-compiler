@@ -57,9 +57,12 @@ class TestSourceType:
 
 class TestEntryValidation:
     @pytest.mark.parametrize("extension", ["", "   "])
-    def test_extension_required(self, extension):
-        with pytest.raises(ValueError, match="extension is required"):
+    def test_blank_extension_rejected(self, extension):
+        with pytest.raises(ValueError, match="scanner name or None"):
             entry(JSON, "t.json", "pkg", extension=extension)
+
+    def test_extension_optional(self):
+        assert entry(JSON, "t.json", "pkg", extension=None).extension is None
 
     @pytest.mark.parametrize("package", [None, "", "  "])
     def test_package_required_for_non_atlas(self, package):
