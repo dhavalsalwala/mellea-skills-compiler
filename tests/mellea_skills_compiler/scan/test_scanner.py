@@ -7,7 +7,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from mellea_skills_compiler.extensions import MSC_SCANNERS_GROUP
+from mellea_skills_compiler.extensions import MSC_SKILL_SCANNERS_GROUP
 from mellea_skills_compiler.scan import scanner as scanner_module
 from mellea_skills_compiler.scan.scanner import SkillScanner, skill_scanner
 from mellea_skills_compiler.scan.taxonomy_registry import (
@@ -63,15 +63,16 @@ def ext_fn(monkeypatch) -> MagicMock:
 
 @pytest.fixture(autouse=True)
 def _cwd(tmp_path, monkeypatch):
-    """Default output goes under the working directory; keep it inside tmp_path."""
+    """Keep the working directory and the shared cache inside tmp_path."""
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(scanner_module, "CACHE_DIR", tmp_path / "cache")
 
 
 class TestScan:
     def test_calls_extension_with_expected_arguments(self, registry, skills_dir, ext_fn):
         SkillScanner(registry).scan(skills_dir, "demo", provider="ollama", model="m1")
 
-        ext_fn.loader.assert_called_once_with("fake", group=MSC_SCANNERS_GROUP)
+        ext_fn.loader.assert_called_once_with(name="fake", group=MSC_SKILL_SCANNERS_GROUP)
         ext_fn.assert_called_once()
         kwargs = ext_fn.call_args.kwargs
         assert kwargs["corpus_dir"] == skills_dir
@@ -81,7 +82,7 @@ class TestScan:
 
     def test_cache_dir_is_shared_and_outside_the_output(self, registry, skills_dir, ext_fn, tmp_path):
         SkillScanner(registry).scan(skills_dir, "demo", output_dir=tmp_path / "custom")
-        assert ext_fn.call_args.kwargs["cache_dir"] == (tmp_path / "scan-reports" / ".cache" / "fake").resolve()
+        assert ext_fn.call_args.kwargs["cache_dir"] == (tmp_path / "cache" / "scan-reports" / "fake").resolve()
 
     def test_returns_report_path(self, registry, skills_dir, ext_fn):
         report = SkillScanner(registry).scan(skills_dir, "demo")
@@ -96,7 +97,7 @@ class TestScan:
         SkillScanner(registry).scan(skills_dir, "demo")
         output_dir = ext_fn.call_args.kwargs["output_dir"]
         assert output_dir.is_dir()
-        assert output_dir.parent == (tmp_path / "scan-reports" / "demo").resolve()
+        assert output_dir.parent == (skills_dir / "scan-reports" / "demo").resolve()
         # dd-mm-YYYY_HH-MM-SS
         assert len(output_dir.name) == 19 and output_dir.name[2] == "-"
 
@@ -132,19 +133,19 @@ class TestScan:
 
     def test_scanner_overrides_the_mode_default(self, registry, skills_dir, ext_fn):
         SkillScanner(registry).scan(skills_dir, "demo", scanner="other")
-        ext_fn.loader.assert_called_once_with("other", group=MSC_SCANNERS_GROUP)
+        ext_fn.loader.assert_called_once_with(name="other", group=MSC_SKILL_SCANNERS_GROUP)
 
     def test_mode_without_default_scanner(self, taxonomy_pkg, skills_dir, ext_fn, tmp_path, monkeypatch):
         registry = TaxonomyRegistry()
         registry.register("shared", TaxonomySourceType.JSON, "t.json", None, taxonomy_pkg)
         monkeypatch.setattr(scanner_module, "discover_extensions", lambda group: {"fake": None})
-        with pytest.raises(LookupError, match=r"no default scanner.*--scanner.*\['fake'\]"):
+        with pytest.raises(LookupError, match=r"no default scanner.*--scanner.*installed scanners: fake"):
             SkillScanner(registry).scan(skills_dir, "shared")
         ext_fn.assert_not_called()
         assert not (tmp_path / "scan-reports").exists()
 
         SkillScanner(registry).scan(skills_dir, "shared", scanner="fake")
-        ext_fn.loader.assert_called_once_with("fake", group=MSC_SCANNERS_GROUP)
+        ext_fn.loader.assert_called_once_with(name="fake", group=MSC_SKILL_SCANNERS_GROUP)
 
     def test_scanner_options_are_passed_through(self, registry, skills_dir, ext_fn):
         SkillScanner(registry).scan(skills_dir, "demo", options={"runs": "3"})

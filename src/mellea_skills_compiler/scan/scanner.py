@@ -32,11 +32,14 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
 from ai_atlas_nexus.ai_risk_ontology.datamodel.ai_risk_ontology import Risk
+from rich import print as rprint
+from rich.console import Console
+from rich.panel import Panel
 
 from mellea_skills_compiler import CACHE_DIR
 from mellea_skills_compiler.enums import SpecFileFormat
 from mellea_skills_compiler.extensions import (
-    MSC_SCANNERS_GROUP,
+    MSC_SKILL_SCANNERS_GROUP,
     discover_extensions,
     load_extension,
 )
@@ -48,16 +51,18 @@ from mellea_skills_compiler.scan.taxonomy_registry import (
 from mellea_skills_compiler.toolkit.logging import configure_logger
 
 
+console: Console = Console(log_time=True)
+
 LOGGER: Logger = configure_logger()
 
+SCAN_REPORTS_DIR = "scan-reports"
 SCAN_REPORT_FILE = "scan_report.json"
 _RESERVED_OPTIONS = ("corpus_dir", "taxonomy", "provider", "model", "output_dir", "cache_dir")
-SCAN_REPORTS_DIR = "scan-reports"
-SPEC_FILES = (SpecFileFormat.SKILL_FILE_MD, SpecFileFormat.SPEC_FILE_MD)
 
-def is_skill_dir(path: Path) -> bool:
+
+def _is_skill_dir(path: Path) -> bool:
     """A skill folder holds a SKILL.md or a spec.md."""
-    return path.is_dir() and any((path / name).is_file() for name in SPEC_FILES)
+    return path.is_dir() and any((path / name).is_file() for name in SpecFileFormat.list())
 
 
 class SkillScanner:
@@ -97,32 +102,56 @@ class SkillScanner:
             LookupError / ImportError: the extension is not installed / fails to import.
             FileNotFoundError: the extension did not write a scan report.
         """
+
+        # clears screen
+        console.clear(home=False)
+
+        # print skill scanner header
+        console.rule(
+            title=f"[bold yellow] Mellea Skills Compiler - Skill Scanner[/]"
+        )
+        console.print(
+            f"[bold blue] \nTarget: {str(target)}[/]", justify="center"
+        )
+        console.print()
+
         # Validate the target first so we fail before touching the registry or disk.
         skills: List[Path] = self.find_skills(target)
+
+        # set scanner config options if available
         options: Dict[str, str] = dict(options or {})
+
         clash: List[str] = sorted(set(options) & set(_RESERVED_OPTIONS))
         if clash:
             raise ValueError(
                 f"Scanner options can't set {clash}; use the matching scan arguments instead."
             )
 
+        # The mode type must be registered in the taxonomy registry (e.g. 'risk', 'privacy')
         if mode not in self.registry:
             raise KeyError(
                 f"Unknown scan mode '{mode}'. Available modes: {self.registry.mode_types()}"
             )
+
+        # Entry only: where the taxonomy lives and which extension scans it.
+        # The taxonomy itself is loaded lazily, right before it is handed over.
         taxonomy_entry: TaxonomyEntry = self.registry.get(mode_type=mode)
 
+        # Use the explicitly requested scanner, or fall back to the mode's default scanner.
         scanner_name: Optional[str] = scanner or taxonomy_entry.extension
         if not scanner_name:
-            installed = sorted(discover_extensions(MSC_SCANNERS_GROUP)) or "none"
+            installed: str = ", ".join(sorted(discover_extensions(group=MSC_SKILL_SCANNERS_GROUP))) or "none"
             raise LookupError(
                 f"Mode '{mode}' has no default scanner; choose one with --scanner "
                 f"(installed scanners: {installed})."
             )
+
         # Resolve the extension before creating any output (fails fast if not installed).
-        ext_fn: Callable[..., object] = load_extension(name=scanner_name, group=MSC_SCANNERS_GROUP)
+        ext_fn: Callable[..., object] = load_extension(name=scanner_name, group=MSC_SKILL_SCANNERS_GROUP)
         taxonomy: Union[ List[Risk], type[Enum], Dict[str, Any], List[Any]] = taxonomy_entry.load()
 
+        # if output_dir is None, each run writes to a fresh timestamped folder next to the skills directory:
+        # <target>/scan-reports/<mode>/<dd-mm-YYYY_HH-MM-SS>
         output_dir: Path = Path(
             output_dir
             or target
@@ -130,9 +159,11 @@ class SkillScanner:
             / mode
             / datetime.now().strftime(format="%d-%m-%Y_%H-%M-%S")
         ).resolve()
+        output_dir.mkdir(parents=True, exist_ok=True)
+
         # Shared across scans (and outside any --output), so unchanged skills are reused.
         cache_dir: Path = (CACHE_DIR / SCAN_REPORTS_DIR / scanner_name).resolve()
-        output_dir.mkdir(parents=True, exist_ok=True)
+        cache_dir.mkdir(parents=True, exist_ok=True)
 
         LOGGER.info(
             msg=f"Scanning {len(skills)} skill(s) in {target} with '{scanner_name}' "
@@ -140,8 +171,9 @@ class SkillScanner:
         )
         LOGGER.info(msg=f"Output directory: {output_dir}")
         LOGGER.info(msg=f"Cache directory: {cache_dir}")
+        console.print()
 
-        result = ext_fn(
+        result: Any = ext_fn(
             corpus_dir=target,
             taxonomy=taxonomy,
             provider=provider,
@@ -172,21 +204,21 @@ class SkillScanner:
         target: Path = Path(target)
         if not target.is_dir():
             raise ValueError(f"target: {target} must be a skill folder or a folder of skills.")
-        if is_skill_dir(path=target):
+        if _is_skill_dir(path=target):
             return [target]
         skills, ignored = [], []
-        for sub in sorted(p for p in target.iterdir() if p.is_dir()):
-            (skills if is_skill_dir(path=sub) else ignored).append(sub)
+        for sub in sorted(p for p in target.iterdir() if p.is_dir() and p.name != SCAN_REPORTS_DIR):
+            (skills if _is_skill_dir(path=sub) else ignored).append(sub)
         if ignored:
             LOGGER.warning(
-                msg=f"Ignoring {len(ignored)} folder(s) without {' or '.join(SPEC_FILES)}: "
+                msg=f"Ignoring {len(ignored)} folder(s) without {' or '.join(SpecFileFormat.list())}: "
                 + ", ".join(p.name for p in ignored[:10])
                 + (" ..." if len(ignored) > 10 else "")
             )
         if not skills:
             raise ValueError(
                 f"target: {target} contains no skill (no sub-folder with "
-                f"{' or '.join(SPEC_FILES)})."
+                f"{' or '.join(SpecFileFormat.list())})."
             )
         return skills
 

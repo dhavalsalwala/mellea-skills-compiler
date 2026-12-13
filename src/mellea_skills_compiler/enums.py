@@ -64,6 +64,10 @@ class SpecFileFormat(StrEnum):
     SKILL_FILE_MD = "SKILL.md"
     SPEC_FILE_MD = "spec.md"
 
+    @classmethod
+    def list(cls) -> List[str]:
+        return list(map(lambda c: c.value, cls))
+
 
 class GovernanceTaxonomy(StrEnum):
     """Default taxonomy identifiers"""

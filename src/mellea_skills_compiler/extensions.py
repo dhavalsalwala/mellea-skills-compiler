@@ -8,7 +8,7 @@ callables must satisfy::
     [project.entry-points."<group>"]
     <name> = "<module>:<callable>"
 
-* The *group* selects the extension point, e.g. ``MSC_SCANNERS_GROUP``
+* The *group* selects the extension point, e.g. ``MSC_SKILL_SCANNERS_GROUP``
   (``"mellea_skills_compiler.scanners"``). Every function here takes the group
   explicitly, so new extension points need no change to this module.
 * The entry-point *name* is the identifier callers use to refer to the extension.
@@ -39,7 +39,7 @@ from pathlib import Path
 from typing import Callable, Dict, List, Literal, Optional
 
 
-MSC_SCANNERS_GROUP = "mellea_skills_compiler.scanners"
+MSC_SKILL_SCANNERS_GROUP = "mellea_skills_compiler.scanners"
 
 
 @dataclass(frozen=True)
@@ -63,7 +63,7 @@ KNOWN_EXTENSIONS: Dict[str, KnownExtension] = {
     "skillprivus": KnownExtension(
         name="skillprivus",
         package="skillprivus",
-        group=MSC_SCANNERS_GROUP,
+        group=MSC_SKILL_SCANNERS_GROUP,
         # TODO: set to the public GitHub repository once SkillPrivus is published there.
         source=None,
         extras="anthropic",
@@ -147,7 +147,7 @@ def require_extension(name: str, group: str) -> EntryPoint:
     try:
         return extensions[name]
     except KeyError:
-        installed: Union[List[str], Literal['none']] = sorted(extensions) or "none"
+        installed: str = ", ".join(sorted(extensions)) or "none"
         raise LookupError(
             f"Extension '{name}' is not installed (entry-point group "
             f"'{group}'; installed: {installed}). "

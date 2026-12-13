@@ -14,4 +14,4 @@ from pathlib import Path
 if not _os.environ.get("OLLAMA_HOST") and _os.environ.get("OLLAMA_API_URL"):
     _os.environ["OLLAMA_HOST"] = _os.environ["OLLAMA_API_URL"]
 
-CACHE_DIR = Path.home() / ".cache" / "mellea-skills-compiler"
+CACHE_DIR: Path = Path.home() / ".cache" / "mellea-skills-compiler"
