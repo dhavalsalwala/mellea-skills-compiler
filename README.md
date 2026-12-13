@@ -268,6 +268,32 @@ Begin operation by using the Mellea Skills Compiler Node.js Interactive CLI or s
 
 ### Command-based CLI
 
+### Scan Skills Against a Taxonomy
+
+Scanners are extensions that live in their own repositories. Install one, then scan a skill
+(or a folder of skills) against the taxonomy of a mode:
+
+```bash
+# install / update a scanner extension into this environment
+mellea-skills install skillprivus
+mellea-skills update skillprivus
+
+# before it is published, or to use another copy: a folder (-e for development) or a git URL
+mellea-skills install skillprivus --source ../skillprivus -e
+mellea-skills install skillprivus --source git+https://github.com/<org>/skillprivus.git
+
+# scan; credentials come from environment variables (see the scanner's README)
+mellea-skills scan skills/weather --mode privacy --provider anthropic --model claude-sonnet-5-5
+# scanner-specific settings: KEY=VALUE, repeatable (SkillPrivus: runs=3 adds agreement scores)
+mellea-skills scan skills/weather --mode privacy --scanner-option runs=3
+# a mode without a default scanner needs --scanner
+mellea-skills scan skills/weather --mode risk --scanner <scanner>
+```
+
+The report (`scan_report.json`, with every finding pinned to `file:lines`) goes to `--output`,
+by default `./scan-reports/<mode>/<timestamp>`. Scanners keep reusable results in
+`$USER/.cache/mellea-skills-compiler/<scanner>/`, shared by all scans run from that folder, so re-scanning an unchanged skill makes no model calls; delete it to start fresh.
+
 ### Compile Agent Skill - Option 1 (Recommended)
 
 Compile a skill into a typed Mellea pipeline via the CLI:
@@ -547,10 +573,10 @@ See [`skills/README.md`](skills/README.md) for the full per-skill tier table and
 src/mellea_skills_compiler/  # pip-installable package
   certification/           # Ingest → policy → compliance → certification report
   compile/                 # Compile Mellea skill specification into a Mellea pipeline using mellea-fy Claude or Bob shell.
-  guardian/                # Granite Guardian hooks for Mellea pipelines
+  plugins/                 # Runtime governance hooks for Mellea pipelines
+  scan/                    # Scan skill specifications against a taxonomy
   toolkit/                 # Shared utilities and enums
   export/                  # Export a compiled Mellea skill to a deployment target
-mellea-fy/                 # Claude Code /mellea-fy command definition
 skills/                    # Skill specs, compiled pipelines, and fixtures
 examples/                  # mellea-fy output examples and demos
 tests/                     # Test suite

@@ -14,6 +14,7 @@ Begin operation by using the Mellea Skills Compiler Node.js Interactive CLI or s
 
 | Command | What it does |
 |---------|--------------|
+| [`scan`](#scan-skills-against-a-taxonomy) | Scan skill specifications against a taxonomy |
 | [`compile`](#compile-agent-skill) | Compile a skill spec into a typed Mellea pipeline |
 | [`validate`](#validate-compiled-skill) | Lint a compiled pipeline and smoke-check a fixture |
 | [`run`](#run-skill-pipeline) | Run a compiled pipeline against an input or fixture |
@@ -25,6 +26,32 @@ Begin operation by using the Mellea Skills Compiler Node.js Interactive CLI or s
 Run `mellea-skills <command> --help` for the full help text of any command.
 
 The examples below use `skills/weather/weather_mellea`, which is created when you compile `skills/weather/spec.md`. A pre-compiled copy is available at `examples/weather/weather_mellea` if you want to try `validate`, `run`, `certify`, or `export` without compiling first.
+
+### Scan Skills Against a Taxonomy
+
+Scanners are extensions that live in their own repositories. Install one, then scan a skill
+(or a folder of skills) against the taxonomy of a mode:
+
+```bash
+# install / update a scanner extension into this environment
+mellea-skills install skillprivus
+mellea-skills update skillprivus
+
+# before it is published, or to use another copy: a folder (-e for development) or a git URL
+mellea-skills install skillprivus --source ../skillprivus -e
+mellea-skills install skillprivus --source git+https://github.com/<org>/skillprivus.git
+
+# scan; credentials come from environment variables (see the scanner's README)
+mellea-skills scan skills/weather --mode privacy --provider anthropic --model claude-sonnet-5-5
+# scanner-specific settings: KEY=VALUE, repeatable (SkillPrivus: runs=3 adds agreement scores)
+mellea-skills scan skills/weather --mode privacy --scanner-option runs=3
+# a mode without a default scanner needs --scanner
+mellea-skills scan skills/weather --mode risk --scanner <scanner>
+```
+
+The report (`scan_report.json`, with every finding pinned to `file:lines`) goes to `--output`,
+by default `./scan-reports/<mode>/<timestamp>`. Scanners keep reusable results in
+`$USER/.cache/mellea-skills-compiler/<scanner>/`, shared by all scans run from that folder, so re-scanning an unchanged skill makes no model calls; delete it to start fresh.
 
 ### Compile Agent Skill
 #### Compile Agent Skill - Option 1 (Recommended)
@@ -196,32 +223,6 @@ mellea-skills export --target mcp --force <Your-local-path>/skills/weather/weath
 | `--enforce`, `-e` | off | Register Guardian in enforce mode (block on risk detection). Default: audit-only |
 
 See [Exporting](EXPORTING.md) for what each target produces.
-
-### Scan Skills Against a Taxonomy
-
-Scanners are extensions that live in their own repositories. Install one, then scan a skill
-(or a folder of skills) against the taxonomy of a mode:
-
-```bash
-# install / update a scanner extension into this environment
-mellea-skills install skillprivus
-mellea-skills update skillprivus
-# before it is published, or to use another copy: a folder (-e for development) or a git URL
-mellea-skills install skillprivus --source ../skillprivus -e
-mellea-skills install skillprivus --source git+https://github.com/<org>/skillprivus.git
-
-# scan; credentials come from environment variables (see the scanner's README)
-mellea-skills scan --mode privacy --target skills/weather --provider anthropic --model claude-sonnet-5-5
-# scanner-specific settings: KEY=VALUE, repeatable (SkillPrivus: runs=3 adds agreement scores)
-mellea-skills scan --mode privacy --target skills/weather --scanner-option runs=3
-# a mode without a default scanner needs --scanner
-mellea-skills scan --mode risk --target skills/weather --scanner <scanner>
-```
-
-The report (`scan_report.json`, with every finding pinned to `file:lines`) goes to `--output`,
-by default `./scan-reports/<mode>/<timestamp>`. Scanners keep reusable results in
-`./scan-reports/.cache/<scanner>/`, shared by all scans run from that folder, so re-scanning an
-unchanged skill makes no model calls; delete it to start fresh.
 
 ### Output directories
 
