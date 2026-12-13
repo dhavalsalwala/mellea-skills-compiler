@@ -5,7 +5,7 @@ import sys
 from logging import Logger
 from pathlib import Path
 from types import FrameType
-from typing import Annotated, List, Literal, Optional
+from typing import Annotated, Dict, List, Literal, Optional
 
 import typer
 from typer.main import Typer
@@ -118,15 +118,15 @@ def scan(
     try:
         from mellea_skills_compiler.scan import skill_scanner
 
-        options = {}
+        options: Dict = {}
         for item in scanner_option or []:
             key, sep, value = item.partition("=")
             if not sep or not key.strip():
                 raise ValueError(f"--scanner-option must be KEY=VALUE, got '{item}'.")
             options[key.strip()] = value.strip()
         skill_scanner.scan(
-            Path(target),
-            mode,
+            target=Path(target),
+            mode=mode,
             provider=provider,
             model=model,
             output_dir=Path(output) if output else None,
@@ -134,7 +134,7 @@ def scan(
             options=options,
         )
     except Exception as e:
-        LOGGER.error(str(e))
+        LOGGER.error(msg=str(e))
         raise typer.Exit(code=1)
 
 
@@ -640,7 +640,7 @@ def update(name: _EXT_NAME, source: _EXT_SOURCE = None) -> None:
 
 
 @app.command(help="Mellea Skills Compiler Version")
-def version(ctx: typer.Context):
+def version(ctx: typer.Context) -> None:
     """Print the installed mellea-skills-compiler package version."""
     print(mellea_skills_compiler.__version__)
 

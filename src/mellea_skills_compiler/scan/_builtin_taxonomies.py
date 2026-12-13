@@ -15,7 +15,7 @@ from mellea_skills_compiler.scan.taxonomy_registry import (
 
 def register_builtins(registry: TaxonomyRegistry = taxonomy_registry) -> None:
     """Register the built-in taxonomies on ``registry``."""
-    builtins = [
+    builtins: List = [
         dict(
             mode_type="risk",
             source_type=TaxonomySourceType.AI_ATLAS_NEXUS,

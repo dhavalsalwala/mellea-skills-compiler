@@ -36,7 +36,7 @@ import sys
 from dataclasses import dataclass
 from importlib.metadata import EntryPoint, entry_points
 from pathlib import Path
-from typing import Callable, Dict, List, Optional
+from typing import Callable, Dict, List, Literal, Optional
 
 
 MSC_SCANNERS_GROUP = "mellea_skills_compiler.scanners"
@@ -74,19 +74,19 @@ KNOWN_EXTENSIONS: Dict[str, KnownExtension] = {
 def pip_requirement(ext: KnownExtension, source: Optional[str] = None) -> str:
     """Build the pip requirement for ``ext`` from ``source`` (a folder, a git/https URL,
     or a full requirement) or from the extension's default source."""
-    src = source or ext.source
+    src: Optional[str] = source or ext.source
     if not src:
         raise LookupError(
             f"'{ext.name}' has no published location yet; pass --source with a folder or "
             f"git URL (e.g. --source git+https://github.com/<org>/{ext.package}.git)."
         )
-    extras = f"[{ext.extras}]" if ext.extras else ""
+    extras: str = f"[{ext.extras}]" if ext.extras else ""
     if Path(src).expanduser().is_dir():
         return f"{Path(src).expanduser().resolve()}{extras}"
     if " @ " in src:  # already a full requirement
         return src
     if src.startswith(("git+", "https://", "http://", "file://")):
-        url = src if src.startswith(("git+", "file://")) or src.endswith((".whl", ".tar.gz", ".zip")) else f"git+{src}"
+        url: str = src if src.startswith(("git+", "file://")) or src.endswith((".whl", ".tar.gz", ".zip")) else f"git+{src}"
         return f"{ext.package}{extras} @ {url}"
     raise ValueError(f"--source must be a folder or a URL, got '{src}'.")
 
@@ -108,15 +108,15 @@ def install_extension(
         RuntimeError: pip failed.
     """
     try:
-        ext = KNOWN_EXTENSIONS[name]
+        ext: KnownExtension = KNOWN_EXTENSIONS[name]
     except KeyError:
         raise LookupError(
             f"Unknown extension '{name}'. Known extensions: {sorted(KNOWN_EXTENSIONS)}."
         ) from None
-    requirement = pip_requirement(ext, source)
-    pip = [sys.executable, "-m", "pip", "install"]
+    requirement: str = pip_requirement(ext, source)
+    pip: List[str] = [sys.executable, "-m", "pip", "install"]
     if editable:
-        if not Path(requirement.split("[")[0]).is_dir():
+        if not Path(requirement.split(sep="[")[0]).is_dir():
             raise ValueError("--editable needs --source pointing to a local folder.")
         steps = [pip + ["--editable", requirement]]
     elif upgrade:
@@ -143,11 +143,11 @@ def require_extension(name: str, group: str) -> EntryPoint:
     Raises:
         LookupError: no installed distribution registers ``name``.
     """
-    extensions = discover_extensions(group)
+    extensions: Dict[str, EntryPoint] = discover_extensions(group)
     try:
         return extensions[name]
     except KeyError:
-        installed = sorted(extensions) or "none"
+        installed: Union[List[str], Literal['none']] = sorted(extensions) or "none"
         raise LookupError(
             f"Extension '{name}' is not installed (entry-point group "
             f"'{group}'; installed: {installed}). "
@@ -164,7 +164,7 @@ def load_extension(name: str, group: str) -> Callable[..., object]:
         ImportError: the extension is installed but fails to import; the original
             error is chained so a missing dependency of the extension is visible.
     """
-    extension = require_extension(name, group)
+    extension: EntryPoint = require_extension(name, group)
     try:
         fn = extension.load()
     except ImportError as e:

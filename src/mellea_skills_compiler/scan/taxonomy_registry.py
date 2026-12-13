@@ -25,6 +25,7 @@ from enum import Enum
 from importlib import import_module, resources
 from importlib.resources.abc import Traversable
 from pathlib import PureWindowsPath
+from types import ModuleType
 from typing import TYPE_CHECKING, Any, Dict, Iterator, List, Optional, Union
 
 import yaml  # type: ignore[import-untyped]
@@ -71,12 +72,12 @@ class TaxonomyEntry:
                 f"Mode type '{self.mode_type}': package is required for taxonomy registration."
             )
         # Reject resources that could escape the package root (path traversal).
-        normalised = self.resource.replace("\\", "/")
+        normalised: str = self.resource.replace("\\", "/")
         if (
             not normalised
             or normalised.startswith("/")
             or PureWindowsPath(self.resource).drive
-            or ".." in normalised.split("/")
+            or ".." in normalised.split(sep="/")
         ):
             raise ValueError(
                 f"Mode type '{self.mode_type}': resource '{self.resource}' must be a "
@@ -109,7 +110,7 @@ class TaxonomyEntry:
             try:
                 from ai_atlas_nexus import AIAtlasNexus  # type: ignore[import-untyped]
 
-                taxonomy_risks = AIAtlasNexus().get_all_risks(taxonomy=self.resource)
+                taxonomy_risks: List[Any] = AIAtlasNexus().get_all_risks(taxonomy=self.resource)
             except ModuleNotFoundError as e:
                 raise ModuleNotFoundError(
                     f"Mode type '{self.mode_type}': package 'ai-atlas-nexus' is not installed."
@@ -123,14 +124,14 @@ class TaxonomyEntry:
 
         if TaxonomySourceType.ENUM == self.source_type:
             try:
-                module = import_module(self.package)
+                module: ModuleType = import_module(name=self.package)
             except ModuleNotFoundError as e:
-                if e.name and self.package.split(".")[0] == e.name.split(".")[0]:
+                if e.name and self.package.split(sep=".")[0] == e.name.split(sep=".")[0]:
                     raise ModuleNotFoundError(
                         f"Mode type '{self.mode_type}': package '{self.package}' is not installed."
                     ) from e
                 raise  # a dependency of the package is missing
-            taxonomy_enum = getattr(module, self.resource, None)
+            taxonomy_enum: Optional[Any] = getattr(module, self.resource, None)
             if taxonomy_enum is None:
                 raise LookupError(
                     f"Mode type '{self.mode_type}': '{self.package}' has no "
@@ -151,7 +152,7 @@ class TaxonomyEntry:
             )
 
         try:
-            root = resources.files(self.package)
+            root: Traversable = resources.files(self.package)
         except ModuleNotFoundError as e:
             raise ModuleNotFoundError(
                 f"Mode type '{self.mode_type}': package '{self.package}' is not installed."
@@ -172,9 +173,9 @@ class TaxonomyEntry:
         try:
             with path.open("r", encoding="utf-8") as f:
                 if self.source_type == TaxonomySourceType.JSON:
-                    taxonomy_json_yaml = json.load(f)
+                    taxonomy_json_yaml = json.load(fp=f)
                 elif self.source_type == TaxonomySourceType.YAML:
-                    taxonomy_json_yaml = yaml.safe_load(f)
+                    taxonomy_json_yaml = yaml.safe_load(stream=f)
                 return taxonomy_json_yaml
         except (json.JSONDecodeError, yaml.YAMLError) as e:
             raise ValueError(
@@ -215,7 +216,7 @@ class TaxonomyRegistry:
         """
         if mode_type in self._entries:
             raise ValueError(f"Mode type '{mode_type}' is already registered.")
-        entry = TaxonomyEntry(mode_type, source_type, resource, extension, package)
+        entry: TaxonomyEntry = TaxonomyEntry(mode_type, source_type, resource, extension, package)
         if validate:
             entry.load()  # raises ModuleNotFoundError / LookupError / FileNotFoundError
         self._entries[entry.mode_type] = entry
@@ -252,4 +253,4 @@ class TaxonomyRegistry:
 
 
 # Shared default registry. Register built-in mode types here.
-taxonomy_registry = TaxonomyRegistry()
+taxonomy_registry: TaxonomyRegistry = TaxonomyRegistry()

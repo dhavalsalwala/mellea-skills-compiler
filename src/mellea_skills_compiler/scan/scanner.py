@@ -26,9 +26,12 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
+from enum import Enum
 from logging import Logger
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
+
+from ai_atlas_nexus.ai_risk_ontology.datamodel.ai_risk_ontology import Risk
 
 from mellea_skills_compiler import CACHE_DIR
 from mellea_skills_compiler.enums import SpecFileFormat
@@ -38,6 +41,7 @@ from mellea_skills_compiler.extensions import (
     load_extension,
 )
 from mellea_skills_compiler.scan.taxonomy_registry import (
+    TaxonomyEntry,
     TaxonomyRegistry,
     taxonomy_registry,
 )
@@ -94,9 +98,9 @@ class SkillScanner:
             FileNotFoundError: the extension did not write a scan report.
         """
         # Validate the target first so we fail before touching the registry or disk.
-        skills = self.find_skills(target)
-        options = dict(options or {})
-        clash = sorted(set(options) & set(_RESERVED_OPTIONS))
+        skills: List[Path] = self.find_skills(target)
+        options: Dict[str, str] = dict(options or {})
+        clash: List[str] = sorted(set(options) & set(_RESERVED_OPTIONS))
         if clash:
             raise ValueError(
                 f"Scanner options can't set {clash}; use the matching scan arguments instead."
@@ -106,9 +110,9 @@ class SkillScanner:
             raise KeyError(
                 f"Unknown scan mode '{mode}'. Available modes: {self.registry.mode_types()}"
             )
-        taxonomy_entry = self.registry.get(mode)
+        taxonomy_entry: TaxonomyEntry = self.registry.get(mode_type=mode)
 
-        scanner_name = scanner or taxonomy_entry.extension
+        scanner_name: Optional[str] = scanner or taxonomy_entry.extension
         if not scanner_name:
             installed = sorted(discover_extensions(MSC_SCANNERS_GROUP)) or "none"
             raise LookupError(
@@ -116,26 +120,26 @@ class SkillScanner:
                 f"(installed scanners: {installed})."
             )
         # Resolve the extension before creating any output (fails fast if not installed).
-        ext_fn = load_extension(scanner_name, group=MSC_SCANNERS_GROUP)
-        taxonomy = taxonomy_entry.load()
+        ext_fn: Callable[..., object] = load_extension(name=scanner_name, group=MSC_SCANNERS_GROUP)
+        taxonomy: Union[ List[Risk], type[Enum], Dict[str, Any], List[Any]] = taxonomy_entry.load()
 
-        output_dir = Path(
+        output_dir: Path = Path(
             output_dir
             or target
             / SCAN_REPORTS_DIR
             / mode
-            / datetime.now().strftime("%d-%m-%Y_%H-%M-%S")
+            / datetime.now().strftime(format="%d-%m-%Y_%H-%M-%S")
         ).resolve()
         # Shared across scans (and outside any --output), so unchanged skills are reused.
-        cache_dir = (CACHE_DIR / SCAN_REPORTS_DIR / scanner_name).resolve()
+        cache_dir: Path = (CACHE_DIR / SCAN_REPORTS_DIR / scanner_name).resolve()
         output_dir.mkdir(parents=True, exist_ok=True)
 
         LOGGER.info(
-            f"Scanning {len(skills)} skill(s) in {target} with '{scanner_name}' "
+            msg=f"Scanning {len(skills)} skill(s) in {target} with '{scanner_name}' "
             f"(mode: {mode}, taxonomy: {taxonomy_entry.resource})"
         )
-        LOGGER.info(f"Output directory: {output_dir}")
-        LOGGER.info(f"Cache directory: {cache_dir}")
+        LOGGER.info(msg=f"Output directory: {output_dir}")
+        LOGGER.info(msg=f"Cache directory: {cache_dir}")
 
         result = ext_fn(
             corpus_dir=target,
@@ -147,7 +151,7 @@ class SkillScanner:
             **options,
         )
 
-        report_path = Path(
+        report_path: Path = Path(
             (result or {}).get("report_path") or output_dir / SCAN_REPORT_FILE
         )
         if not report_path.is_file():
@@ -165,17 +169,17 @@ class SkillScanner:
         Sub-folders without a SKILL.md / spec.md (e.g. a report folder) are skipped with a
         warning rather than failing the whole scan.
         """
-        target = Path(target)
+        target: Path = Path(target)
         if not target.is_dir():
             raise ValueError(f"target: {target} must be a skill folder or a folder of skills.")
-        if is_skill_dir(target):
+        if is_skill_dir(path=target):
             return [target]
         skills, ignored = [], []
         for sub in sorted(p for p in target.iterdir() if p.is_dir()):
-            (skills if is_skill_dir(sub) else ignored).append(sub)
+            (skills if is_skill_dir(path=sub) else ignored).append(sub)
         if ignored:
             LOGGER.warning(
-                f"Ignoring {len(ignored)} folder(s) without {' or '.join(SPEC_FILES)}: "
+                msg=f"Ignoring {len(ignored)} folder(s) without {' or '.join(SPEC_FILES)}: "
                 + ", ".join(p.name for p in ignored[:10])
                 + (" ..." if len(ignored) > 10 else "")
             )
@@ -189,20 +193,20 @@ class SkillScanner:
     @staticmethod
     def _log_summary(report_path: Path) -> None:
         try:
-            report = json.loads(report_path.read_text(encoding="utf-8"))
+            report = json.loads(s=report_path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as e:
-            LOGGER.warning(f"Could not read scan report {report_path}: {e}")
+            LOGGER.warning(msg=f"Could not read scan report {report_path}: {e}")
             return
         skills = report.get("skills", [])
-        flagged = [s for s in skills if s.get("violations")]
+        flagged: List[Any] = [s for s in skills if s.get("violations")]
         LOGGER.info(
-            f"Scanned {len(skills)} skill(s): {len(flagged)} with potential violations, "
+            msg=f"Scanned {len(skills)} skill(s): {len(flagged)} with potential violations, "
             f"{sum(1 for s in skills if s.get('status') == 'skipped')} skipped, "
             f"{sum(1 for s in skills if s.get('status') == 'error')} errored."
         )
         for s in flagged:
-            LOGGER.info(f"  {s.get('skill')}: {s.get('violations')} potential violation(s)")
-        LOGGER.info(f"Scan report: {report_path}")
+            LOGGER.info(msg=f"  {s.get('skill')}: {s.get('violations')} potential violation(s)")
+        LOGGER.info(msg=f"Scan report: {report_path}")
 
 
-skill_scanner = SkillScanner()
+skill_scanner: SkillScanner = SkillScanner()
