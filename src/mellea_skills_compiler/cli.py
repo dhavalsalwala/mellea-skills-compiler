@@ -56,9 +56,7 @@ def scan(
     ctx: typer.Context,
     target: Annotated[
         str,
-        typer.Option(
-            "--target",
-            "-t",
+        typer.Argument(
             help="A skill folder (with SKILL.md or spec.md), or a folder of skill folders.",
         ),
     ],
