@@ -30,6 +30,7 @@ from logging import Logger
 from pathlib import Path
 from typing import Dict, List, Optional
 
+from mellea_skills_compiler import CACHE_DIR
 from mellea_skills_compiler.enums import SpecFileFormat
 from mellea_skills_compiler.extensions import (
     MSC_SCANNERS_GROUP,
@@ -48,9 +49,7 @@ LOGGER: Logger = configure_logger()
 SCAN_REPORT_FILE = "scan_report.json"
 _RESERVED_OPTIONS = ("corpus_dir", "taxonomy", "provider", "model", "output_dir", "cache_dir")
 SCAN_REPORTS_DIR = "scan-reports"
-CACHE_DIR = ".cache"
 SPEC_FILES = (SpecFileFormat.SKILL_FILE_MD, SpecFileFormat.SPEC_FILE_MD)
-
 
 def is_skill_dir(path: Path) -> bool:
     """A skill folder holds a SKILL.md or a spec.md."""
@@ -122,13 +121,13 @@ class SkillScanner:
 
         output_dir = Path(
             output_dir
-            or Path.cwd()
+            or target
             / SCAN_REPORTS_DIR
             / mode
             / datetime.now().strftime("%d-%m-%Y_%H-%M-%S")
         ).resolve()
         # Shared across scans (and outside any --output), so unchanged skills are reused.
-        cache_dir = (Path.cwd() / SCAN_REPORTS_DIR / CACHE_DIR / scanner_name).resolve()
+        cache_dir = (CACHE_DIR / SCAN_REPORTS_DIR / scanner_name).resolve()
         output_dir.mkdir(parents=True, exist_ok=True)
 
         LOGGER.info(

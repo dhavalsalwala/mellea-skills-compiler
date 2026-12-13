@@ -26,12 +26,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from mellea_skills_compiler import CACHE_DIR
 from mellea_skills_compiler.toolkit.logging import configure_logger
 
 
 LOGGER = configure_logger()
-
-CACHE_DIR = Path.home() / ".cache" / "mellea-skills-compiler"
 
 # Modules always introspected, regardless of dependency_plan.json contents.
 # Includes the mellea 0.7 additions (shell tool, sampling presets, executable
