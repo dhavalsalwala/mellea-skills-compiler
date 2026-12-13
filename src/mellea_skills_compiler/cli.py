@@ -5,7 +5,7 @@ import sys
 from logging import Logger
 from pathlib import Path
 from types import FrameType
-from typing import Annotated, Literal, Optional
+from typing import Annotated, List, Literal, Optional
 
 import typer
 from typer.main import Typer
@@ -42,16 +42,24 @@ def main() -> None:
 
 
 @app.command(
-    help="Scan a skill specification against a taxonomy",
-    epilog="Classify a skill against the taxonomy registered for --mode and write the findings as a report.",
+    help="Scan skill specifications against a taxonomy",
+    epilog=(
+        "Scans a skill (or a folder of skills) against the taxonomy of --mode, with --scanner or "
+        "the mode's default scanner, "
+        "and writes its files plus scan_report.json to --output. Review the report before "
+        "compiling. Example: mellea-skills scan --mode privacy --target skills/weather "
+        "--provider ollama --model gpt-oss:20b"
+    ),
 )
 @profile_if_enabled
 def scan(
     ctx: typer.Context,
     target: Annotated[
         str,
-        typer.Argument(
-            help="Path to the skills directory where each skill contains either SKILL.md or spec.md.",
+        typer.Option(
+            "--target",
+            "-t",
+            help="A skill folder (with SKILL.md or spec.md), or a folder of skill folders.",
         ),
     ],
     mode: Annotated[
@@ -59,34 +67,74 @@ def scan(
         typer.Option(
             "--mode",
             "-m",
-            help="Taxonomy mode type to scan against, e.g. 'risk' or 'privacy'.",
+            help="Taxonomy to scan against, e.g. 'privacy' (SkillPrivus).",
         ),
     ],
+    output: Annotated[
+        Optional[str],
+        typer.Option(
+            "--output",
+            "-o",
+            help="Output directory. Defaults to ./scan-reports/<mode>/<timestamp>.",
+        ),
+    ] = None,
     provider: Annotated[
         Optional[str],
         typer.Option(
             "--provider",
-            help="Inference engine to use ['anthropic', 'ollama', 'rits']. Defaults to rits.",
+            help="Inference provider, passed to the scanner as is (see the scanner's README for the providers it supports). Defaults to the scanner's own setting.",
         ),
     ] = None,
     model: Annotated[
         Optional[str],
         typer.Option(
             "--model",
-            help="Model name for the inference engine. Defaults to the engine's default model.",
+            help="Model id for the provider. Defaults to the scanner's default for that provider.",
+        ),
+    ] = None,
+    scanner: Annotated[
+        Optional[str],
+        typer.Option(
+            "--scanner",
+            "-s",
+            help="Scanner extension to run (e.g. 'skillprivus'). Defaults to the mode's default "
+            "scanner; required for modes without one (e.g. 'risk').",
+        ),
+    ] = None,
+    scanner_option: Annotated[
+        Optional[List[str]],
+        typer.Option(
+            "--scanner-option",
+            "-O",
+            help="Scanner-specific setting as KEY=VALUE; repeat for more. "
+            "SkillPrivus: runs=3 (independent judge runs, adds agreement scores).",
         ),
     ] = None,
 ) -> None:
     """
-    Scan a skill specification against the taxonomy registered for a mode type.
+    Scan skill specifications against the taxonomy registered for a mode type.
 
-    The skill is classified by an LLM against the taxonomy labels and the
-    findings (label, evidence, rationale) are written to the output directory.
+    The scanner extension reads the skills without running them and writes its findings
+    (each pinned to file:line) to the output directory as scan_report.json.
     """
     try:
         from mellea_skills_compiler.scan import skill_scanner
 
-        skill_scanner.scan(Path(target), mode, provider, model)
+        options = {}
+        for item in scanner_option or []:
+            key, sep, value = item.partition("=")
+            if not sep or not key.strip():
+                raise ValueError(f"--scanner-option must be KEY=VALUE, got '{item}'.")
+            options[key.strip()] = value.strip()
+        skill_scanner.scan(
+            Path(target),
+            mode,
+            provider=provider,
+            model=model,
+            output_dir=Path(output) if output else None,
+            scanner=scanner,
+            options=options,
+        )
     except Exception as e:
         LOGGER.error(str(e))
         raise typer.Exit(code=1)
@@ -548,6 +596,49 @@ def export(
     except Exception as e:
         LOGGER.error(f"Export command failed - {str(e)}")
         raise typer.Exit(code=1)
+
+
+def _install(name: str, source: Optional[str], upgrade: bool, editable: bool) -> None:
+    from mellea_skills_compiler.extensions import install_extension
+
+    try:
+        ep = install_extension(name, source=source, upgrade=upgrade, editable=editable)
+    except Exception as e:
+        LOGGER.error(str(e))
+        raise typer.Exit(code=1)
+    LOGGER.info(f"Extension '{ep.name}' is ready ({ep.value}).")
+
+
+_EXT_NAME = Annotated[str, typer.Argument(help="Extension name, e.g. 'skillprivus'.")]
+_EXT_SOURCE = Annotated[
+    Optional[str],
+    typer.Option(
+        "--source",
+        help="Install from a local folder or a git URL instead of the extension's default location.",
+    ),
+]
+
+
+@app.command(
+    help="Install an extension (e.g. a scanner) from its own repository",
+    epilog="Example: mellea-skills install skillprivus  "
+    "(or --source <folder | git URL> before it is published)",
+)
+def install(
+    name: _EXT_NAME,
+    source: _EXT_SOURCE = None,
+    editable: Annotated[
+        bool, typer.Option("--editable", "-e", help="Install a local --source folder in development mode.")
+    ] = False,
+) -> None:
+    """Install an extension into this environment, so commands such as scan can use it."""
+    _install(name, source, upgrade=False, editable=editable)
+
+
+@app.command(help="Update an installed extension to the latest version from its repository")
+def update(name: _EXT_NAME, source: _EXT_SOURCE = None) -> None:
+    """Reinstall an extension from its repository (or --source)."""
+    _install(name, source, upgrade=True, editable=False)
 
 
 @app.command(help="Mellea Skills Compiler Version")

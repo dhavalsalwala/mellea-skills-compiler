@@ -20,7 +20,9 @@ def register_builtins(registry: TaxonomyRegistry = taxonomy_registry) -> None:
             mode_type="risk",
             source_type=TaxonomySourceType.AI_ATLAS_NEXUS,
             resource="ibm-risk-atlas",
-            extension="skillprivus",
+            # Shared taxonomy with no default scanner yet: choose one per scan with
+            # --scanner. SkillPrivus only labels privacy harms and rejects it.
+            extension=None,
         ),
         dict(
             mode_type="privacy",

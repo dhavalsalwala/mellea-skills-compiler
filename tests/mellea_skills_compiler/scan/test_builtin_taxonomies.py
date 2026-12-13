@@ -20,7 +20,7 @@ class TestRegisterBuiltins:
         risk = registry.get("risk")
         assert risk.source_type == TaxonomySourceType.AI_ATLAS_NEXUS
         assert risk.resource == "ibm-risk-atlas"
-        assert risk.extension == "skillprivus"
+        assert risk.extension is None  # shared taxonomy, no default scanner yet
 
     def test_privacy_entry(self):
         registry = TaxonomyRegistry()
