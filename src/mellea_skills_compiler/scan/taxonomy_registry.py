@@ -47,7 +47,7 @@ class TaxonomyEntry:
     source_type: TaxonomySourceType
     resource: str
     """Path to the Taxonomy file."""
-    extension: Optional[str]
+    extension: Optional[str] = None
     """Default scanner for this mode: an entry-point name in ``mellea_skills_compiler.scanners``.
 
     ``None`` = no default; any installed scanner can still be chosen per scan (``--scanner``).
